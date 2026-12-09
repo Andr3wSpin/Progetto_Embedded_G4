@@ -1,0 +1,21 @@
+# Normalize text files
+* text=auto eol=lf
+
+# STM32CubeIDE configuration files
+.project   text eol=lf
+.cproject  text eol=lf
+.mxproject text eol=lf
+*.prefs    text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.a   binary
+*.bin binary
+*.elf binary
+*.lib binary
+*.png binary
+*.jpg binary
+*.pdf binary

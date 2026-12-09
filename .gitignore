@@ -1,55 +1,55 @@
-# Prerequisites
-*.d
+# ==========================================
+# STM32CubeIDE - Build directories
+# ==========================================
+Debug/
+Release/
 
-# Object files
+# ==========================================
+# Compilation and linking artifacts
+# ==========================================
 *.o
-*.ko
-*.obj
-*.elf
-
-# Linker output
-*.ilk
-*.map
-*.exp
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
-
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
-
-# Debug files
-*.dSYM/
+*.d
 *.su
-*.idb
-*.pdb
+*.cyclo
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.lst
+*.axf
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
+# ==========================================
+# Eclipse / STM32CubeIDE workspace
+# ==========================================
+.metadata/
+.recommenders/
+RemoteSystemsTempFiles/
+*.launch
 
-# debug information files
-*.dwo
+# ==========================================
+# STM32CubeMX backups
+# ==========================================
+*.ioc.bak
+*.bak
+
+# ==========================================
+# Temporary files
+# ==========================================
+*.tmp
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Other IDEs and editors
+# ==========================================
+.vscode/
+.idea/
+
+# ==========================================
+# Operating system files
+# ==========================================
+.DS_Store
+Thumbs.db
+Desktop.ini
