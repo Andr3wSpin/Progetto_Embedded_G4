@@ -1,5 +1,5 @@
-function results = test_peer_monitor(mode)
-% Shared MIL/SIL regression tests for PeerMonitor.
+function [results,traces] = test_peer_monitor(mode)
+% Return the oracle report and one unconverted output bus trace per scenario.
 
 if nargin == 0
     mode = 'MIL';
@@ -14,9 +14,7 @@ switch mode
     case 'SIL'
         simulationMode = 'Software-in-the-Loop (SIL)';
 end
-% Repeatable MIL tests for the real PeerMonitor model (Review 02).
-% No persistent model, dictionary or firmware edits. Local time is injected.
-% Revision 2: explicitly discrete root inputs and full first error diagnostics.
+% Local milliseconds are injected independently of simulation time.
 proj = currentProject;
 root = proj.RootFolder;
 mdl = 'PeerMonitor';
@@ -37,14 +35,18 @@ c0.unavailableThreshold = uint32(4);
 % expected availability (0 UNKNOWN, 1 REACHABLE, 2 SUSPECTED, 3 UNAVAILABLE),
 % hasHeartbeat, lastHeartbeatTimeMs, consecutiveMisses, totalMisses, sequenceGapCount.
 % Expected outputs are explicitly specified, not computed with the DUT algorithm.
-sc = struct('name',{},'rows',{},'config',{});
-sc(end+1) = scenario('T01 startup and recovery',c0,[
+% Status is a separate, hand-specified oracle. A scalar applies to all rows.
+ok = PeerMonitorStatus.OK;
+invalidConfig = PeerMonitorStatus.INVALID_CONFIG;
+invalidTime = PeerMonitorStatus.INVALID_TIME;
+sc = struct('name',{},'rows',{},'config',{},'status',{});
+sc(end+1) = scenario('T01 startup and recovery',c0,ok,[
     0 -1 0 0 0 0 0 0 0;
     299 -1 0 0 0 0 0 0 0;
     300 -1 0 3 0 0 0 0 0;
     301 -1 0 3 0 0 0 0 0;
     310 310 0 1 1 310 0 0 0]);
-sc(end+1) = scenario('T02 T03 T05 boundaries and recovery',c0,[
+sc(end+1) = scenario('T02 T03 T05 boundaries and recovery',c0,ok,[
     0 -1 0 0 0 0 0 0 0;
     10 10 0 1 1 10 0 0 0;
     129 -1 0 1 1 10 0 0 0;
@@ -57,24 +59,24 @@ sc(end+1) = scenario('T02 T03 T05 boundaries and recovery',c0,[
     430 -1 0 3 1 10 4 4 0;
     450 450 2 1 1 450 0 4 2;
     570 -1 0 1 1 450 1 5 2]);
-sc(end+1) = scenario('T04 delayed processing',c0,[
+sc(end+1) = scenario('T04 delayed processing',c0,ok,[
     0 -1 0 0 0 0 0 0 0;
     10 10 0 1 1 10 0 0 0;
     310 260 1 1 1 260 0 2 1;
     380 -1 0 1 1 260 1 3 1;
     780 -1 0 3 1 260 5 7 1;
     900 780 0 1 1 780 1 8 1]);
-sc(end+1) = scenario('T06 direct state transitions',c0,[
+sc(end+1) = scenario('T06 direct state transitions',c0,ok,[
     0 -1 0 0 0 0 0 0 0;
     300 10 0 2 1 10 2 2 0;
     500 -1 0 3 1 10 4 4 0;
     800 520 0 2 1 520 2 6 0;
     801 801 0 1 1 801 0 6 0;
     1300 -1 0 3 1 801 4 10 0]);
-sc(end+1) = scenario('T06b first heartbeat already overdue',c0,[
+sc(end+1) = scenario('T06b first heartbeat already overdue',c0,ok,[
     0 -1 0 0 0 0 0 0 0;
     500 10 0 3 1 10 4 4 0]);
-sc(end+1) = scenario('T07 timestamp wrap',c0,[
+sc(end+1) = scenario('T07 timestamp wrap',c0,ok,[
     4294967290 -1 0 0 0 0 0 0 0;
     4294967294 4294967294 0 1 1 4294967294 0 0 0;
     4 -1 0 1 1 4294967294 0 0 0;
@@ -83,28 +85,28 @@ sc(end+1) = scenario('T07 timestamp wrap',c0,[
     418 -1 0 3 1 4294967294 4 4 0;
     420 420 0 1 1 420 0 4 0]);
 bad = c0; bad.heartbeatPeriodMs = uint32(0);
-sc(end+1) = scenario('T08 invalid configuration',bad,[
+sc(end+1) = scenario('T08 invalid configuration',bad,invalidConfig,[
     0 -1 0 3 0 0 0 0 0;
     10 10 0 3 0 0 0 0 0]);
-sc(end+1) = scenario('T09a backward time',c0,[
+sc(end+1) = scenario('T09a backward time',c0,[ok ok invalidTime invalidTime],[
     100 -1 0 0 0 0 0 0 0;
     110 110 0 1 1 110 0 0 0;
     109 -1 0 3 1 110 0 0 0;
     120 120 0 3 1 110 0 0 0]);
-sc(end+1) = scenario('T09b future RX',c0,[
+sc(end+1) = scenario('T09b future RX',c0,[ok ok invalidTime],[
     0 -1 0 0 0 0 0 0 0;
     10 10 0 1 1 10 0 0 0;
     20 21 5 3 1 10 0 0 0]);
-sc(end+1) = scenario('T09c RX before processed time',c0,[
+sc(end+1) = scenario('T09c RX before processed time',c0,[ok ok ok invalidTime],[
     0 -1 0 0 0 0 0 0 0;
     10 10 0 1 1 10 0 0 0;
     20 -1 0 1 1 10 0 0 0;
     30 19 5 3 1 10 0 0 0]);
-sc(end+1) = scenario('T09d ambiguous half range',c0,[
+sc(end+1) = scenario('T09d ambiguous half range',c0,[ok invalidTime],[
     0 -1 0 0 0 0 0 0 0;
     2147483648 -1 0 3 0 0 0 0 0]);
 fast = c0; fast.heartbeatPeriodMs = uint32(1); fast.jitterMarginMs = uint32(0);
-sc(end+1) = scenario('T10 saturation and no revival',fast,[
+sc(end+1) = scenario('T10 saturation and no revival',fast,ok,[
     0 -1 0 0 0 0 0 0 0;
     1 1 0 1 1 1 0 0 0;
     2147483648 -1 0 3 1 1 2147483647 2147483647 0;
@@ -114,10 +116,80 @@ sc(end+1) = scenario('T10 saturation and no revival',fast,[
     2 2 0 1 1 2 0 4294967295 0;
     3 -1 0 1 1 2 1 4294967295 0]);
 
-% Model update is a prerequisite; it must not be inferred from a diagram.
+% Initialization is sampled after step 1 (no RX). Check the dictionary
+% ground value separately from the stepped output.
+ground = Simulink.Bus.createMATLABStruct('PeerMonitorOutput',[],1,dd);
+assert(ground.monitorStatus == PeerMonitorStatus.NOT_INITIALIZED);
+sc(end+1) = scenario('T11 valid initialization and ordinary timeout',c0,ok,[
+    50 -1 0 0 0 0 0 0 0;
+    350 -1 0 3 0 0 0 0 0]);
+
+% Each invalid configuration starts a fresh instance. Correcting the input
+% on the next step cannot repair the latched configuration.
+invalidRows = [0 -1 0 3 0 0 0 0 0; 10 10 2 3 0 0 0 0 0];
+configFields = {'heartbeatPeriodMs','startupTimeoutMs','suspectedThreshold', ...
+    'unavailableThreshold','unavailableThreshold'};
+configValues = [0 0 0 2 1];
+for j = 1:numel(configFields)
+    bad = c0;
+    bad.(configFields{j}) = uint32(configValues(j));
+    name = sprintf('T12 %s=%d',configFields{j},configValues(j));
+    sc(end+1) = scenario(name,[bad;c0],invalidConfig,invalidRows);
+end
+for jitter = [100 101]
+    bad = c0; bad.jitterMarginMs = uint32(jitter);
+    sc(end+1) = scenario(sprintf('T13 jitter=%d',jitter),bad,invalidConfig,invalidRows);
+end
+edge = c0; edge.jitterMarginMs = uint32(99);
+sc(end+1) = scenario('T13 jitter one below period',edge,ok,[
+    0 -1 0 0 0 0 0 0 0;
+    1 1 0 1 1 1 0 0 0;
+    199 -1 0 1 1 1 0 0 0;
+    200 -1 0 1 1 1 1 1 0]);
+
+changed = c0;
+changed.heartbeatPeriodMs = uint32(50);
+changed.jitterMarginMs = uint32(0);
+changed.startupTimeoutMs = uint32(10);
+changed.suspectedThreshold = uint32(1);
+changed.unavailableThreshold = uint32(2);
+sc(end+1) = scenario('T14 live changes to all config fields', ...
+    [c0;repmat(changed,5,1)],ok,[
+    0 -1 0 0 0 0 0 0 0;
+    30 -1 0 0 0 0 0 0 0;
+    31 31 0 1 1 31 0 0 0;
+    151 -1 0 1 1 31 1 1 0;
+    251 -1 0 2 1 31 2 2 0;
+    451 -1 0 3 1 31 4 4 0]);
+sc(end+1) = scenario('T15 invalid time before first heartbeat',c0,[ok invalidTime],[
+    100 -1 0 0 0 0 0 0 0;
+    99 -1 0 3 0 0 0 0 0]);
+sc(end+1) = scenario('T16 fresh heartbeat after invalid time',c0, ...
+    [ok ok invalidTime invalidTime],[
+    0 -1 0 0 0 0 0 0 0;
+    10 10 1 1 1 10 0 0 1;
+    20 21 5 3 1 10 0 0 1;
+    30 30 7 3 1 10 0 0 1]);
+
+% Run A and B in order. Separate sim calls exercise simulation initialization.
+sc(end+1) = scenario('T17 A retain history until reinitialization',c0, ...
+    [ok ok ok invalidTime],[
+    0 -1 0 0 0 0 0 0 0;
+    10 10 3 1 1 10 0 0 3;
+    230 -1 0 2 1 10 2 2 3;
+    229 -1 0 3 1 10 2 2 3]);
+sc(end+1) = scenario('T17 B initialize with a new configuration',changed,ok,[
+    0 -1 0 0 0 0 0 0 0;
+    10 -1 0 3 0 0 0 0 0;
+    11 11 0 1 1 11 0 0 0;
+    61 -1 0 2 1 11 1 1 0;
+    111 -1 0 3 1 11 2 2 0]);
+
+% Model update is a prerequisite for each mode.
 set_param(mdl,'SimulationCommand','update');
 fields = {'availability','hasHeartbeat','lastHeartbeatTimeMs', ...
     'consecutiveMisses','totalMisses','sequenceGapCount'};
+traces = repmat(struct('scenario',"",'output',[]),numel(sc),1);
 reportedException = false;
 results = table(strings(numel(sc),1),false(numel(sc),1), ...
     zeros(numel(sc),1),strings(numel(sc),1), ...
@@ -125,8 +197,9 @@ results = table(strings(numel(sc),1),false(numel(sc),1), ...
 for k = 1:numel(sc)
     results.Scenario(k) = string(sc(k).name);
     try
-        [checks, detail] = runScenario( ...
-            mdl,u0,sc(k),fields,simulationMode);
+        [checks,detail,output] = runScenario(mdl,u0,ground,sc(k),fields,simulationMode);
+        traces(k).scenario = results.Scenario(k);
+        traces(k).output = output;
         results.Checks(k) = checks;
         results.Passed(k) = strlength(detail)==0;
         results.Details(k) = detail;
@@ -158,12 +231,20 @@ else
 end
 end
 
-function s = scenario(name,config,rows)
-s = struct('name',name,'rows',rows,'config',config);
+function s = scenario(name,config,status,rows)
+n = size(rows,1);
+if isscalar(status)
+    status = repmat(status,n,1);
+end
+assert(isa(status,'PeerMonitorStatus') && numel(status)==n);
+if isscalar(config)
+    config = repmat(config,n,1);
+end
+assert(numel(config)==n && size(rows,2)==9);
+s = struct('name',name,'rows',rows,'config',config(:),'status',status(:));
 end
 
-function [checks,detail] = runScenario( ...
-    mdl,u0,s,fields,simulationMode)
+function [checks,detail,y] = runScenario(mdl,u0,ground,s,fields,simulationMode)
 a = s.rows;
 n = size(a,1);
 % Simulation time is independent of the injected local millisecond clock.
@@ -177,14 +258,14 @@ for j = 1:n
     % Non-default payload proves that the accepted HB is actually copied.
     u(j).heartbeat.reportedMode = SystemMode.NOMINAL;
     u(j).heartbeat.reportedHealth = PeerReportedHealth.HEALTHY;
-    u(j).heartbeat.assessedFaults = uint16(1);
+    % Distinguish payloads of accepted and later rejected heartbeats.
+    u(j).heartbeat.assessedFaults = uint16(j);
     u(j).heartbeat.suspectedFaults = uint16(0);
     u(j).heartbeat.confirmedFaults = uint16(0);
 end
-cfg = repmat(s.config,n,1);
 ds = Simulink.SimulationData.Dataset;
 ds = ds.addElement(toBusSeries(u,t),'input');
-ds = ds.addElement(toBusSeries(cfg,t),'config');
+ds = ds.addElement(toBusSeries(s.config,t),'config');
 in = Simulink.SimulationInput(mdl);
 in = in.setExternalInput(ds);
 % Use sample-and-hold for all bus leaves, including enums and counters.
@@ -224,15 +305,33 @@ if ~isempty(r)
         r,a(r,1),fields{c},expected(r,c),actual(r,c));
     return;
 end
-% Validate retained heartbeat payload on every row where hasHeartbeat is true.
+% Compare the enum in its native type on exactly the expected time grid.
+readSeries(y.monitorStatus,t);
+assert(isa(y.monitorStatus.Data,'PeerMonitorStatus'),'Unexpected monitorStatus type.');
+bad = find(y.monitorStatus.Data(:) ~= s.status,1);
+checks = checks + n;
+if ~isempty(bad)
+    detail = sprintf('row %d: expected monitorStatus %s, got %s', ...
+        bad,string(s.status(bad)),string(y.monitorStatus.Data(bad)));
+    return;
+end
+% Index the stimulus by the manually specified last accepted RX timestamp.
+% Before any heartbeat the expected payload is the dictionary ground value.
 mask = logical(a(:,5));
+[found,sourceRow] = ismember(a(mask,6),a(:,2));
+assert(all(found),'Invalid expected last RX timestamp in fixture.');
 payloadFields = {'reportedMode','reportedHealth','assessedFaults', ...
     'suspectedFaults','confirmedFaults'};
 payloadExpected = [double(SystemMode.NOMINAL),double(PeerReportedHealth.HEALTHY),1,0,0];
 for j = 1:numel(payloadFields)
     vals = readSeries(y.lastHeartbeat.(payloadFields{j}),t);
-    bad = find(mask & vals~=payloadExpected(j),1);
-    checks = checks + nnz(mask);
+    want = repmat(double(ground.lastHeartbeat.(payloadFields{j})),n,1);
+    want(mask) = payloadExpected(j);
+    if strcmp(payloadFields{j},'assessedFaults')
+        want(mask) = sourceRow;
+    end
+    bad = find(vals~=want,1);
+    checks = checks + n;
     if ~isempty(bad)
         detail = sprintf('row %d: lastHeartbeat.%s mismatch',bad,payloadFields{j});
         return;
